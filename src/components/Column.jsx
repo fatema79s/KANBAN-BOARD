@@ -1,89 +1,102 @@
 import { useContext } from "react";
+import { produce } from "immer";
+import { useDroppable } from "@dnd-kit/core";
+import { useSortable, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import Card from "./Card";
 import { DataContext } from "@/DataContext";
-import { produce } from "immer";
 
-/**
- * Column component that renders a list of tasks inside a column layout
- *
- * @param {Object} props - The component's properties
- * @param {string} props.title - The title of the column
- * @param {Array} props.tasks - An array of task objects to display within the column
- * @param {string} props.tasks[].id - The unique identifier for each task
- * @param {string} props.tasks[].title - The title of each task
- *
- * @returns {JSX.Element} - The rendered Column component
- */
+const Column = ({ id, title, tasks = [] }) => {
+  const { selectedBoardIndex, setData } = useContext(DataContext);
 
-const Column = ({ id, title, tasks = [], columnIndex }) => {
-  const { selectedBoardIndex, data, setData } = useContext(DataContext);
-
-  const createNewTask = () => ({
-    id: Date.now(),
-    title: "New Task",
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({
+    id: `column:${id}`,
+    data: { type: "column", columnId: id },
   });
 
-  const createNewColumnArray = (dataArray, boardIndex, newTask) => {
-    return dataArray[boardIndex].columns.map((column) => {
-      if (column.id === id) {
-        return {
-          ...column,
-          tasks: [...column.tasks, newTask],
-        };
-      }
-      return column;
-    });
+  const { setNodeRef: setDropRef, isOver } = useDroppable({
+    id: `columnArea:${id}`,
+    data: { type: "columnArea", columnId: id },
+  });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.6 : 1,
   };
 
+  const taskIds = tasks.map((task) => task.id);
+
   const addNewTaskHandler = () => {
-    const newTask = createNewTask();
-
-    const newColumns = createNewColumnArray(data, selectedBoardIndex, newTask);
-
     setData((prev) =>
       produce(prev, (draft) => {
-        draft[selectedBoardIndex].columns = newColumns;
+        const column = draft[selectedBoardIndex].columns.find(
+          (item) => item.id === id,
+        );
+        if (column) column.tasks.push({ id: Date.now(), title: "New Task" });
       }),
     );
   };
 
   const onDeleteHandler = () => {
-    if (window.confirm(`Are you sure you want to delete this "${title}"?`)) {
-      setData((prev) =>
-        produce(prev, (draft) => {
-          draft[selectedBoardIndex].columns = draft[
-            selectedBoardIndex
-          ].columns.filter((column) => column.id !== id);
-        }),
-      );
+    if (!window.confirm(`Are you sure you want to delete this "${title}"?`)) {
+      return;
     }
+    setData((prev) =>
+      produce(prev, (draft) => {
+        draft[selectedBoardIndex].columns = draft[
+          selectedBoardIndex
+        ].columns.filter((column) => column.id !== id);
+      }),
+    );
   };
 
   return (
-    <div className="flex w-72 shrink-0 flex-col self-start rounded-lg bg-lines-light px-2 shadow">
-      <h2 className="group/column relative top-0 rounded bg-lines-light px-2 py-4 text-heading-s">
+    <div
+      ref={setNodeRef}
+      style={style}
+      className="flex w-72 shrink-0 flex-col self-start rounded-lg bg-lines-light px-2 shadow"
+    >
+      <h2
+        ref={setActivatorNodeRef}
+        {...attributes}
+        {...listeners}
+        className="group/column text-heading-s relative top-0 cursor-grab touch-none select-none rounded bg-lines-light px-2 py-4 active:cursor-grabbing"
+        title="Drag to reorder this column"
+      >
         {title} ({tasks.length})
         <button
-          className="absolute bottom-0 right-0 top-0 p-2 text-body-m text-red opacity-0 duration-300 focus:opacity-100 group-hover/column:opacity-100"
+          className="text-body-m absolute bottom-0 right-0 top-0 p-2 text-red opacity-0 duration-300 focus:opacity-100 group-hover/column:opacity-100"
           onClick={onDeleteHandler}
+          onPointerDown={(event) => event.stopPropagation()}
         >
           Delete
         </button>
       </h2>
-      <div className="mb-5 flex flex-col gap-5">
-        {tasks.map((task, index) => (
-          <Card
-            key={task.id}
-            title={task.title}
-            cardId={task.id}
-            columnId={id}
-            cardIndex={index}
-            columnIndex={columnIndex}
-          />
-        ))}
+
+      <div
+        ref={setDropRef}
+        className={`mb-5 flex min-h-[80px] flex-col gap-5 rounded-md ${
+          isOver ? "bg-white/60" : ""
+        }`}
+      >
+        <SortableContext items={taskIds} strategy={verticalListSortingStrategy}>
+          {tasks.map((task) => (
+            <Card key={task.id} title={task.title} cardId={task.id} columnId={id} />
+          ))}
+        </SortableContext>
       </div>
+
       <button
-        className="-mx-2 mt-auto border-t border-light-grey bg-lines-light px-2 py-4 text-heading-m text-medium-grey"
+        className="text-heading-m -mx-2 mt-auto border-t border-light-grey bg-lines-light px-2 py-4 text-medium-grey"
         onClick={addNewTaskHandler}
       >
         + Add New Task
@@ -91,4 +104,5 @@ const Column = ({ id, title, tasks = [], columnIndex }) => {
     </div>
   );
 };
+
 export default Column;
