@@ -10,7 +10,7 @@ const AddNewBoardForm = ({
   columns = [{ id: Date.now() }],
   title,
 }) => {
-  const { setData, setSelectedBoardIndex } = useContext(DataContext);
+  const { data, setData, setSelectedBoardIndex } = useContext(DataContext);
   const [columnsArray, setColumnsArray] = useState(columns);
 
   const removeColumnHandler = (id) => {
@@ -23,7 +23,7 @@ const AddNewBoardForm = ({
 
   const createNewColumnsArray = (formData, columnsArray, boardId) => {
     return columnsArray.map((column) => {
-      const tasksArray = boardId ? columnsArray.tasks : [];
+      const tasksArray = boardId ? (column.tasks ?? []) : [];
 
       return {
         id: column.id,
@@ -34,7 +34,6 @@ const AddNewBoardForm = ({
   };
 
   const updateData = (boardName, newColumnsArray, setData, boardId) => {
-
     if (boardId) {
       setData((prevData) => {
         return prevData.map((board) => {
@@ -51,11 +50,8 @@ const AddNewBoardForm = ({
         columns: newColumnsArray,
       };
 
-      setData((prevData) => {
-        const updatedData = [...prevData, newBoard];
-        setSelectedBoardIndex(updatedData.length - 1); 
-        return updatedData;
-      });
+      setData((prevData) => [...prevData, newBoard]);
+      setSelectedBoardIndex(data.length);
     }
   };
 

@@ -1,7 +1,11 @@
 import { useContext } from "react";
 import { produce } from "immer";
 import { useDroppable } from "@dnd-kit/core";
-import { useSortable, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import {
+  useSortable,
+  SortableContext,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import Card from "./Card";
 import { DataContext } from "@/DataContext";
@@ -41,7 +45,10 @@ const Column = ({ id, title, tasks = [] }) => {
         const column = draft[selectedBoardIndex].columns.find(
           (item) => item.id === id,
         );
-        if (column) column.tasks.push({ id: Date.now(), title: "New Task" });
+        if (column) {
+          column.tasks = column.tasks ?? [];
+          column.tasks.push({ id: Date.now(), title: "New Task" });
+        }
       }),
     );
   };
@@ -90,7 +97,12 @@ const Column = ({ id, title, tasks = [] }) => {
       >
         <SortableContext items={taskIds} strategy={verticalListSortingStrategy}>
           {tasks.map((task) => (
-            <Card key={task.id} title={task.title} cardId={task.id} columnId={id} />
+            <Card
+              key={task.id}
+              title={task.title}
+              cardId={task.id}
+              columnId={id}
+            />
           ))}
         </SortableContext>
       </div>

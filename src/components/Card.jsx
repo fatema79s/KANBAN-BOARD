@@ -16,13 +16,13 @@ import { CSS } from "@dnd-kit/utilities";
 
 
 
-const Card = ({ title, columnId, cardId, columnIndex, cardIndex }) => {
+const Card = ({ title, columnId, cardId }) => {
   const { setData, selectedBoardIndex } = useContext(DataContext);
   const [isEditMode, setIsEditMode] = useState(false);
   const { attributes, listeners, setNodeRef, transform, transition } =
     useSortable({
       id: cardId,
-      data: { columnId },
+      data: { type: "card", columnId },
     });
 
   const onDeleteHandler = () => {
@@ -61,8 +61,11 @@ const Card = ({ title, columnId, cardId, columnIndex, cardIndex }) => {
     if (e.target.value.trim() === title) return;
     setData((prev) =>
       produce(prev, (draft) => {
-        draft[selectedBoardIndex].columns[columnIndex].tasks[cardIndex].title =
-          e.target.value.trim();
+        const column = draft[selectedBoardIndex].columns.find(
+          (item) => item.id === columnId,
+        );
+        const card = column?.tasks.find((task) => task.id === cardId);
+        if (card) card.title = e.target.value.trim();
       }),
     );
   };
