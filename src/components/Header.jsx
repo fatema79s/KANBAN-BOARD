@@ -27,7 +27,9 @@ const Header = () => {
         Kanban
       </div>
       <div className="flex flex-1 items-center justify-between self-stretch border-b border-lines-light pl-6 pr-6">
-        <h2 className="text-heading-xl">Platform Launch</h2>
+        <h2 className="text-heading-xl">
+          {data?.[selectedBoardIndex]?.title || "No board selected"}
+        </h2>
         
         <DropdownPrimitive
           items={{
