@@ -1,171 +1,169 @@
 import {
   DndContext,
-  closestCenter,
+  DragOverlay,
+  KeyboardSensor,
   PointerSensor,
+  closestCenter,
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
 import {
-  arrayMove,
   SortableContext,
-  verticalListSortingStrategy,
+  horizontalListSortingStrategy,
+  sortableKeyboardCoordinates,
 } from "@dnd-kit/sortable";
-import { useContext, useMemo } from "react";
+import { useContext, useMemo, useState } from "react";
+import { produce } from "immer";
 import Column from "./Column";
 import { DataContext } from "@/DataContext";
-import { produce } from "immer";
+import { moveCard, reorderColumns } from "@/utils/boardMoves";
+
+const columnSortableId = (columnId) => `column:${columnId}`;
 
 const Workspace = () => {
   const { data, setData, selectedBoardIndex } = useContext(DataContext);
-  const columns = data?.[selectedBoardIndex]?.columns || [];
+  const columns = useMemo(
+    () => data?.[selectedBoardIndex]?.columns || [],
+    [data, selectedBoardIndex],
+  );
+  const [activeTask, setActiveTask] = useState(null);
+  const [activeColumn, setActiveColumn] = useState(null);
 
   const sensors = useSensors(
-    useSensor(PointerSensor, {
-      activationConstraint: {
-        distance: 10,
-      },
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
     }),
   );
 
-  const createNewColumn = (num) => ({
-    id: Date.now(),
-    title: `New Column ${num}`,
-    tasks: [],
-  });
+  const columnIds = useMemo(
+    () => columns.map((column) => columnSortableId(column.id)),
+    [columns],
+  );
 
   const addNewColumnHandler = () => {
-    if (!data[selectedBoardIndex]) return; 
-
-    const num = columns.length;
-    const newColumn = createNewColumn(num);
-
+    if (!data[selectedBoardIndex]) return;
     setData((prev) =>
       produce(prev, (draft) => {
-
-        if (draft[selectedBoardIndex]) {
-
-        draft[selectedBoardIndex].columns.push(newColumn);
-        }
+        draft[selectedBoardIndex].columns.push({
+          id: Date.now(),
+          title: `New Column ${draft[selectedBoardIndex].columns.length}`,
+          tasks: [],
+        });
       }),
     );
   };
 
-  const tasksIds = useMemo(() => {
-    let tasksIds = [];
-
-    if (!columns || columns.length === 0) return tasksIds;
-    for (let column of columns) {
-      tasksIds = [...tasksIds, ...column.tasks.map((task) => task.id)];
+  const onDragStart = ({ active }) => {
+    const activeData = active.data.current;
+    if (activeData?.type === "card") {
+      const column = columns.find((item) => item.id === activeData.columnId);
+      setActiveTask(column?.tasks.find((task) => task.id === active.id) || null);
     }
-    return tasksIds;
-  }, [columns]);
+    if (activeData?.type === "column") {
+      setActiveColumn(columns.find((item) => item.id === activeData.columnId));
+    }
+  };
 
-  const onDragEndHandler = (event) => {
-    const { active, over } = event;
+  const onDragCancel = () => {
+    setActiveTask(null);
+    setActiveColumn(null);
+  };
+
+  const onDragEnd = ({ active, over }) => {
+    setActiveTask(null);
+    setActiveColumn(null);
 
     if (!over) return;
 
-    const activeId = active.id;
-    const overId = over.id;
-    const overColumnId = over.data.current.columnId;
-    const activeColumnId = active.data.current.columnId;
+    const activeData = active.data.current;
+    const overData = over.data.current;
+    if (!activeData || !overData) return;
 
-    if (activeId === overId) return;
-
-    if (activeColumnId === overColumnId) {
-
+    if (activeData.type === "column") {
       setData((prev) =>
         produce(prev, (draft) => {
-          const column = draft[selectedBoardIndex].columns.find(
-            (col) => col.id === activeColumnId
+          draft[selectedBoardIndex].columns = reorderColumns(
+            draft[selectedBoardIndex].columns,
+            activeData.columnId,
+            overData.columnId,
           );
-          if (column) {
-            const activeIndex = column.tasks.findIndex(
-              (task) => task.id === activeId
-            );
-            const overIndex = column.tasks.findIndex(
-              (task) => task.id === overId
-            );
-            if (activeIndex !== -1 && overIndex !== -1) {
-              column.tasks = arrayMove(column.tasks, activeIndex, overIndex);
-            }
-          }
-        })
+        }),
       );
+      return;
     }
+
+    if (activeData.type !== "card") return;
+
+    setData((prev) =>
+      produce(prev, (draft) => {
+        draft[selectedBoardIndex].columns = moveCard(
+          draft[selectedBoardIndex].columns,
+          {
+            fromColumnId: activeData.columnId,
+            toColumnId: overData.columnId,
+            cardId: active.id,
+            overId: over.id,
+            overType: overData.type,
+          },
+        );
+      }),
+    );
   };
-      
-  const onDragOverHandler = (event) => {
-    const { active, over } = event;
 
-    if (!over) return;
-
-    const activeId = active.id;
-    const overColumnId = over?.data?.current?.columnId;
-    const activeColumnId = active?.data?.current?.columnId;
-
-    if (overColumnId && activeColumnId !== overColumnId) {
-      setData((prev) =>
-        produce(prev, (draft) => {
-          const sourceColumn = draft[selectedBoardIndex].columns.find(
-            (col) => col.id === activeColumnId
-          );
-          const destinationColumn = draft[selectedBoardIndex].columns.find(
-            (col) => col.id === overColumnId
-          );
-
-          if (sourceColumn && destinationColumn) {
-            const taskIndex = sourceColumn.tasks.findIndex(
-              (task) => task.id === activeId
-            );
-            if (taskIndex !== -1) {
-              const [movedTask] = sourceColumn.tasks.splice(taskIndex, 1);
-              destinationColumn.tasks.push(movedTask);
-            }
-          }
-        })
-      );
-    }
-  };
   return (
     <DndContext
       sensors={sensors}
       collisionDetection={closestCenter}
-      onDragEnd={onDragEndHandler}
-      onDragOver={onDragOverHandler}
+      onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
+      onDragCancel={onDragCancel}
     >
       <div className="flex h-[calc(100vh-97px)] flex-1 gap-6 overflow-auto bg-light-grey p-6">
-      {columns.length === 0 ? (
-          <div className="text-heading-l p-3 text-red text-center w-full h-full flex justify-center items-center">
+        {columns.length === 0 ? (
+          <div className="text-heading-l flex h-full w-full items-center justify-center p-3 text-center text-red">
             Create new boards first!
           </div>
         ) : (
-        <SortableContext
-          items={tasksIds}
-          strategy={verticalListSortingStrategy}
-        >
-          {columns.map((item, index) => (
+          <SortableContext
+            items={columnIds}
+            strategy={horizontalListSortingStrategy}
+          >
+            {columns.map((item) => (
               <Column
-                key={`${item.id}${item.title}`}
+                key={item.id}
                 id={item.id}
                 title={item.title}
                 tasks={item.tasks}
-                columnIndex={index}
               />
             ))}
-        </SortableContext>
+          </SortableContext>
         )}
+
         {columns.length === 0 ? (
           ""
         ) : (
-        <button
-          className="w-72 shrink-0 self-start rounded-md bg-lines-light p-3 text-heading-l text-medium-grey"
-          onClick={addNewColumnHandler}
-        >
-          + New Column
-        </button>
+          <button
+            className="text-heading-l w-72 shrink-0 self-start rounded-md bg-lines-light p-3 text-medium-grey"
+            onClick={addNewColumnHandler}
+          >
+            + New Column
+          </button>
         )}
       </div>
+
+      <DragOverlay>
+        {activeTask ? (
+          <div className="text-heading-m min-h-16 rounded-lg bg-white px-4 py-3 shadow-sm">
+            {activeTask.title}
+          </div>
+        ) : null}
+        {activeColumn ? (
+          <div className="text-heading-s w-72 rounded-lg bg-lines-light px-2 py-4 shadow">
+            {activeColumn.title} ({activeColumn.tasks.length})
+          </div>
+        ) : null}
+      </DragOverlay>
     </DndContext>
   );
 };
