@@ -1,4 +1,4 @@
-import { useContext } from "react";
+import { useContext, useState } from "react";
 import { produce } from "immer";
 import { useDroppable } from "@dnd-kit/core";
 import {
@@ -8,10 +8,12 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import Card from "./Card";
+import ConfirmDialog from "./ConfirmDialog";
 import { DataContext } from "@/DataContext";
 
 const Column = ({ id, title, tasks = [] }) => {
   const { selectedBoardIndex, setData } = useContext(DataContext);
+  const [isConfirmOpen, setIsConfirmOpen] = useState(false);
 
   const {
     attributes,
@@ -53,10 +55,9 @@ const Column = ({ id, title, tasks = [] }) => {
     );
   };
 
-  const onDeleteHandler = () => {
-    if (!window.confirm(`Are you sure you want to delete this "${title}"?`)) {
-      return;
-    }
+  const onDeleteHandler = () => setIsConfirmOpen(true);
+
+  const confirmDelete = () => {
     setData((prev) =>
       produce(prev, (draft) => {
         draft[selectedBoardIndex].columns = draft[
@@ -64,6 +65,7 @@ const Column = ({ id, title, tasks = [] }) => {
         ].columns.filter((column) => column.id !== id);
       }),
     );
+    setIsConfirmOpen(false);
   };
 
   return (
@@ -113,6 +115,14 @@ const Column = ({ id, title, tasks = [] }) => {
       >
         + Add New Task
       </button>
+
+      <ConfirmDialog
+        open={isConfirmOpen}
+        onOpenChange={setIsConfirmOpen}
+        title={`Delete "${title}"?`}
+        description="The column and all of its cards will be deleted. This cannot be undone."
+        onConfirm={confirmDelete}
+      />
     </div>
   );
 };
