@@ -22,6 +22,7 @@ const columnSortableId = (columnId) => `column:${columnId}`;
 
 const Workspace = () => {
   const { data, setData, selectedBoardIndex } = useContext(DataContext);
+  const board = data?.[selectedBoardIndex];
   const columns = useMemo(
     () => data?.[selectedBoardIndex]?.columns || [],
     [data, selectedBoardIndex],
@@ -120,35 +121,39 @@ const Workspace = () => {
       onDragCancel={onDragCancel}
     >
       <div className="flex h-[calc(100vh-97px)] flex-1 gap-6 overflow-auto bg-light-grey p-6">
-        {columns.length === 0 ? (
+        {!board ? (
           <div className="text-heading-l flex h-full w-full items-center justify-center p-3 text-center text-red">
-            Create new boards first!
+            Create a board first!
           </div>
         ) : (
-          <SortableContext
-            items={columnIds}
-            strategy={horizontalListSortingStrategy}
-          >
-            {columns.map((item) => (
-              <Column
-                key={item.id}
-                id={item.id}
-                title={item.title}
-                tasks={item.tasks}
-              />
-            ))}
-          </SortableContext>
-        )}
+          <>
+            {columns.length === 0 ? (
+              <div className="text-heading-l flex h-40 w-72 shrink-0 items-center justify-center rounded-md bg-lines-light/60 p-3 text-center text-medium-grey">
+                This board is empty. Add a column to get started.
+              </div>
+            ) : (
+              <SortableContext
+                items={columnIds}
+                strategy={horizontalListSortingStrategy}
+              >
+                {columns.map((item) => (
+                  <Column
+                    key={item.id}
+                    id={item.id}
+                    title={item.title}
+                    tasks={item.tasks}
+                  />
+                ))}
+              </SortableContext>
+            )}
 
-        {columns.length === 0 ? (
-          ""
-        ) : (
-          <button
-            className="text-heading-l w-72 shrink-0 self-start rounded-md bg-lines-light p-3 text-medium-grey"
-            onClick={addNewColumnHandler}
-          >
-            + New Column
-          </button>
+            <button
+              className="text-heading-l w-72 shrink-0 self-start rounded-md bg-lines-light p-3 text-medium-grey"
+              onClick={addNewColumnHandler}
+            >
+              + New Column
+            </button>
+          </>
         )}
       </div>
 

@@ -3,6 +3,7 @@ import { produce } from "immer";
 import { useContext, useState } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import ConfirmDialog from "./ConfirmDialog";
 
 
 /**
@@ -19,33 +20,27 @@ import { CSS } from "@dnd-kit/utilities";
 const Card = ({ title, columnId, cardId }) => {
   const { setData, selectedBoardIndex } = useContext(DataContext);
   const [isEditMode, setIsEditMode] = useState(false);
+  const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const { attributes, listeners, setNodeRef, transform, transition } =
     useSortable({
       id: cardId,
       data: { type: "card", columnId },
     });
 
-  const onDeleteHandler = () => {
-    if (window.confirm("Are you sure you want to delete this card?"))
-      setData((prev) => {
-        const newData = [...prev];
-        const newColumns = newData[selectedBoardIndex].columns.map((column) => {
-          if (column.id === columnId) {
-            return {
-              ...column,
-              tasks: column.tasks.filter((task) => task.id !== cardId),
-            };
-          }
-          return column;
-        });
+  const onDeleteHandler = () => setIsConfirmOpen(true);
 
-        newData[selectedBoardIndex] = {
-          ...newData[selectedBoardIndex],
-          columns: newColumns,
-        };
-
-        return newData;
-      });
+  const confirmDelete = () => {
+    setData((prev) =>
+      produce(prev, (draft) => {
+        const column = draft[selectedBoardIndex].columns.find(
+          (item) => item.id === columnId,
+        );
+        if (column) {
+          column.tasks = column.tasks.filter((task) => task.id !== cardId);
+        }
+      }),
+    );
+    setIsConfirmOpen(false);
   };
 
   const toggleEditMode = () => {
@@ -71,7 +66,8 @@ const Card = ({ title, columnId, cardId }) => {
   };
 
   const onKeyDownHandler = (e) => {
-    e.key === "Enter" && e.target.blur();
+    e.stopPropagation();
+    if (e.key === "Enter") e.target.blur();
   };
 
   const style = {
@@ -110,6 +106,14 @@ const Card = ({ title, columnId, cardId }) => {
       >
         Delete
       </button>
+
+      <ConfirmDialog
+        open={isConfirmOpen}
+        onOpenChange={setIsConfirmOpen}
+        title={`Delete "${title}"?`}
+        description="This card will be deleted. This cannot be undone."
+        onConfirm={confirmDelete}
+      />
     </div>
   );
 };

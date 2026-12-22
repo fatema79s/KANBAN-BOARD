@@ -12,6 +12,7 @@ const AddNewBoardForm = ({
 }) => {
   const { data, setData, setSelectedBoardIndex } = useContext(DataContext);
   const [columnsArray, setColumnsArray] = useState(columns);
+  const [errors, setErrors] = useState({ boardName: "", columns: {} });
 
   const removeColumnHandler = (id) => {
     setColumnsArray((prev) => prev.filter((column) => column.id !== id));
@@ -21,17 +22,8 @@ const AddNewBoardForm = ({
     setColumnsArray((prev) => [...prev, { id: Date.now() }]);
   };
 
-  const createNewColumnsArray = (formData, columnsArray, boardId) => {
-    return columnsArray.map((column) => {
-      const tasksArray = boardId ? (column.tasks ?? []) : [];
-
-      return {
-        id: column.id,
-        title: formData.get(column.id),
-        tasks: tasksArray,
-      };
-    });
-  };
+  const clearBoardError = () =>
+    setErrors((prev) => (prev.boardName ? { ...prev, boardName: "" } : prev));
 
   const updateData = (boardName, newColumnsArray, setData, boardId) => {
     if (boardId) {
@@ -55,15 +47,55 @@ const AddNewBoardForm = ({
     }
   };
 
+  const validate = (boardName, columnTitles) => {
+    const nextErrors = { boardName: "", columns: {} };
+
+    if (!boardName) {
+      nextErrors.boardName = "Can't be empty";
+    } else if (
+      data.some(
+        (board) =>
+          board.id !== boardId &&
+          board.title.trim().toLowerCase() === boardName.toLowerCase(),
+      )
+    ) {
+      nextErrors.boardName = "A board with this name already exists";
+    }
+
+    const seen = new Set();
+    columnsArray.forEach((column, index) => {
+      const title = columnTitles[index];
+      if (!title) {
+        nextErrors.columns[column.id] = "Can't be empty";
+      } else if (seen.has(title.toLowerCase())) {
+        nextErrors.columns[column.id] = "This column name is already used";
+      }
+      seen.add(title.toLowerCase());
+    });
+
+    return nextErrors;
+  };
+
   const handleFormSubmit = (e) => {
     e.preventDefault();
     const formData = new FormData(e.target);
-    const boardName = formData.get("boardName");
-    const newColumnsArray = createNewColumnsArray(
-      formData,
-      columnsArray,
-      boardId,
+    const boardName = String(formData.get("boardName") ?? "").trim();
+    const columnTitles = columnsArray.map((column) =>
+      String(formData.get(column.id) ?? "").trim(),
     );
+
+    const nextErrors = validate(boardName, columnTitles);
+    if (nextErrors.boardName || Object.keys(nextErrors.columns).length > 0) {
+      setErrors(nextErrors);
+      return;
+    }
+
+    setErrors({ boardName: "", columns: {} });
+    const newColumnsArray = columnsArray.map((column, index) => ({
+      id: column.id,
+      title: columnTitles[index],
+      tasks: boardId ? (column.tasks ?? []) : [],
+    }));
 
     updateData(boardName, newColumnsArray, setData, boardId);
     toggleDialog(false);
@@ -77,7 +109,9 @@ const AddNewBoardForm = ({
           placeholder="e.g. Web Design"
           name="boardName"
           defaultValue={title}
-          required
+          isInvalid={Boolean(errors.boardName)}
+          errorText={errors.boardName}
+          onChange={clearBoardError}
         />
       </div>
       <div className="flex flex-col gap-2">
@@ -88,7 +122,8 @@ const AddNewBoardForm = ({
               placeholder="e.g. Web Design"
               name={obj.id}
               defaultValue={obj.title}
-              required
+              isInvalid={Boolean(errors.columns[obj.id])}
+              errorText={errors.columns[obj.id]}
             />
             <button type="button" onClick={() => removeColumnHandler(obj.id)}>
               <img src={iconCross} alt="icon cross" />

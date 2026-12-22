@@ -46,7 +46,7 @@ const SideMenu = () => {
           <DialogPrimitive
             isOpen={open}
             setOpen={setOpen}
-            title="Creat New Board"
+            title="Create New Board"
             triggerComponent={
               <button className="flex w-full items-center gap-4 text-heading-m text-main-purple">
                 <img src={iconBoard} alt="" /> + Create New Board
